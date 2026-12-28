@@ -97,6 +97,8 @@ public class ProfileDto {
         private String email;
         private String role;
         private boolean active;
+        /** Active / Inactive / Suspended (same rule as the Admins and All Users lists). */
+        private String status;
         private String department;
 
         private String organizationName;
