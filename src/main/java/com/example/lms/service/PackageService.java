@@ -569,6 +569,43 @@ public class PackageService {
         failedPayments.remove(key);
     }
 
+    /** Online banking: checks, before the bank login, that this admin may buy this package. */
+    @Transactional(readOnly = true)
+    public void requirePurchasablePackage(Long userId, Long packageId) {
+        requireBuyer(userId);
+        requirePublishedPackage(packageId);
+    }
+
+    /**
+     * Online banking: assigns the package AFTER OnlineBankingService has verified the payment.
+     * Never expose this without that check.
+     */
+    @Transactional
+    public PackageDto.MySubscription purchaseAfterBankPayment(Long userId, Long packageId,
+                                                              PackageDto.BillingRequest billing) {
+        User user = requireBuyer(userId);
+        PackageEntity pkg = requirePublishedPackage(packageId);
+        saveBillingDetails(user, billing);
+        applyPackage(user, pkg);
+        userRepository.save(user);
+        return getMySubscription(userId);
+    }
+
+    private User requireBuyer(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException("Admin not found", HttpStatus.NOT_FOUND));
+        if (!isPackageGatedAdmin(user)) {
+            throw new ApiException("Only company admin accounts can buy a package.", HttpStatus.FORBIDDEN);
+        }
+        return user;
+    }
+
+    private PackageEntity requirePublishedPackage(Long packageId) {
+        return packageRepository.findById(packageId)
+                .filter(p -> isVisibleToAdmin(p, null))
+                .orElseThrow(() -> new ApiException("Package not found", HttpStatus.NOT_FOUND));
+    }
+
     private void verifyTestPayment(String payerKey, PackageDto.PurchaseRequest request) {
         if (!paymentTestMode) {
             // No real gateway connected and test mode is off -> never grant a package for free.
