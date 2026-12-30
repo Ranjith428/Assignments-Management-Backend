@@ -27,9 +27,43 @@ public class AssignmentController {
     }
 
     @PostMapping("/courses/{courseId}/assignments")
-    public ApiResponse<Summary> create(@AuthenticationPrincipal AuthPrincipal p,
-            @PathVariable("courseId") Long courseId, @Valid @RequestBody CreateRequest body) {
-        return ok(service.create(p.getId(), courseId, body));
+    public ApiResponse<Detail> create(@AuthenticationPrincipal AuthPrincipal p,
+            @PathVariable("courseId") Long courseId, @Valid @RequestBody SaveRequest body) {
+        return ApiResponse.success("Assignment saved successfully.", service.create(p.getId(), courseId, body));
+    }
+
+    @GetMapping("/assignments/{id}/manage")
+    public ApiResponse<Detail> detail(@AuthenticationPrincipal AuthPrincipal p, @PathVariable("id") Long id) {
+        return ok(service.detail(p.getId(), id));
+    }
+
+    @PutMapping("/assignments/{id}")
+    public ApiResponse<Detail> update(@AuthenticationPrincipal AuthPrincipal p, @PathVariable("id") Long id,
+            @Valid @RequestBody SaveRequest body) {
+        return ApiResponse.success("Assignment saved successfully.", service.update(p.getId(), id, body));
+    }
+
+    @DeleteMapping("/assignments/{id}")
+    public ApiResponse<Void> delete(@AuthenticationPrincipal AuthPrincipal p, @PathVariable("id") Long id) {
+        service.delete(p.getId(), id);
+        return ApiResponse.success("Assignment deleted.");
+    }
+
+    @PostMapping(value = "/courses/{courseId}/assignment-files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<FileRef> uploadFile(@AuthenticationPrincipal AuthPrincipal p,
+            @PathVariable("courseId") Long courseId, @RequestPart("file") MultipartFile file) {
+        return ok(service.uploadFile(p.getId(), courseId, file));
+    }
+
+    @GetMapping("/courses/{courseId}/assignment-files/{fileId}")
+    public ResponseEntity<Resource> builderFile(@AuthenticationPrincipal AuthPrincipal p,
+            @PathVariable("courseId") Long courseId, @PathVariable("fileId") String fileId) {
+        return attachment(service.builderFile(p.getId(), courseId, fileId));
+    }
+
+    @GetMapping("/assignments/{id}/questions/{q}/file")
+    public ResponseEntity<Resource> questionFile(@PathVariable("id") Long id, @PathVariable("q") int q) {
+        return attachment(service.questionFile(id, q));
     }
 
     @GetMapping("/assignments/{id}")
@@ -79,7 +113,10 @@ public class AssignmentController {
     @GetMapping("/assignments/submissions/{sid}/files/{q}")
     public ResponseEntity<Resource> download(@AuthenticationPrincipal AuthPrincipal p, @PathVariable("sid") Long sid,
             @PathVariable("q") int q) {
-        var file = service.download(p.getId(), sid, q);
+        return attachment(service.download(p.getId(), sid, q));
+    }
+
+    private static ResponseEntity<Resource> attachment(AssignmentService.Download file) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(file.name(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
